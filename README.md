@@ -49,18 +49,18 @@ PDFReader/
 
 ```mermaid
 graph LR
-	A[用户] --> B[前端 Web 应用 (Vue 3)]
-	B --> C[/api/* 请求]
-	C --> D[FastAPI 控制器层 (app/api)]
-	D --> E[服务层 Services (app/services)]
-	E --> F[数据访问层 Repositories (app/repositories)]
-	F --> G[(SQLite 数据库)]
-	E --> H[LLM 客户端 (OpenAI/Ollama/智谱)]
-	E --> I[PDF 处理策略 (default/pdfplumber/ocr/vision)]
-	I --> J[processed_documents/<id>.txt]
-	D --> K[结构化日志]
-	K --> L[日志文件 logs/app.log.jsonl]
-	B <-. 文本流/事件 .-> D
+    A[用户] --> B["前端 Web 应用 (Vue 3)"]
+    B --> C["/api/* 请求"]
+    C --> D["FastAPI 控制器层 (app/api)"]
+    D --> E["服务层 Services (app/services)"]
+    E --> F["数据访问层 Repositories (app/repositories)"]
+    F --> G[("SQLite 数据库")]
+    E --> H["LLM 客户端 (OpenAI/Ollama/智谱)"]
+    E --> I["PDF 处理策略 (default/pdfplumber/ocr/vision)"]
+    I --> J["processed_documents/id.txt"]
+    D --> K[结构化日志]
+    K --> L["日志文件 logs/app.log.jsonl"]
+    B <-. "文本流/事件" .-> D
 ```
 
 ### PDF 聊天时序图（上传→处理→对话/流式）
