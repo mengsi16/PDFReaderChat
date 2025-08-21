@@ -11,7 +11,8 @@ PDFReader后端项目经过全面重构，以"文档处理策略 + OpenAI风格�
 - 🤖 **统一LLM接口**: OpenAI风格API，支持OpenAI、Ollama、智谱AI等多种提供商
 - 📄 **多种文档策略**: 支持默认、pdfplumber、OCR、视觉AI等处理策略
 - 🧠 **会话记忆**: "最近N轮+摘要"的智能记忆管理
-- 🔄 **数据迁移**: 从旧版JSON格式无缝迁移到新数据库
+- � **对话转发**: 在会话中勾选多条消息，转发到已有或新建会话；当Token超阈值或数量过多自动生成摘要，并将来源信息写入消息以便追溯。
+- �🔄 **数据迁移**: 从旧版JSON格式无缝迁移到新数据库
 
 ---
 
@@ -159,6 +160,13 @@ backend/
    python start_backend.py
    ```
 
+   Windows/cmd 快速启动示例：
+   ```bat
+   cd e:\PycharmProject\PDFReader\backend
+   pip install -r requirements.txt
+   python -m app.main
+   ```
+
 6. **访问API文档**
    
    打开浏览器访问: http://localhost:8000/docs
@@ -228,6 +236,9 @@ sessions (id, title, document, processing_strategy, created_at, updated_at)
 
 -- 会话消息表
 session_messages (id, session_id, role, content, timestamp, seq)
+-- v2.1 起新增：
+-- session_messages.source_info (JSON, NULLABLE) — 记录转发来源，例如：
+-- {"source_session_id":"uuid","source_session_title":"原始会话","mode":"copied|summarized","origin_message_id":"msg-..."}
 
 -- 日志表（内存存储/文件日志，预留数据库表）
 -- logs (id, timestamp, level, module, message, ctx, extra)
@@ -352,6 +363,35 @@ GET /api/sessions/{session_id}/memory?new_user_message=hello
 - GET `/api/sessions/{session_id}/messages?limit=N` → 获取消息
 - DELETE `/api/sessions/{session_id}/messages` → 清空消息
 - GET `/api/sessions/{session_id}/stats` → 会话统计
+
+#### 对话转发
+
+```http
+POST /api/sessions/forward
+Content-Type: application/json
+
+// 请求体
+{
+   "sourceSessionId": "session-12345",
+   "messageIds": ["msg-1","msg-2","msg-5"],
+   "targetSessionId": "session-67890",   // 可选，与 newSessionTitle 二选一
+   "newSessionTitle": "转发的对话",        // 可选，与 targetSessionId 二选一
+   "forceSummarize": false                // 可选，强制摘要
+}
+
+// 响应体 (200)
+{
+   "success": true,
+   "targetSessionId": "session-67890",
+   "forwardedCount": 3,
+   "mode": "copied"  // "copied" | "summarized"
+}
+```
+
+规则说明：
+- 当消息总 Token > 4096、消息数量 > 50，或 `forceSummarize=true` 时，进入摘要模式
+- 摘要模式：生成一条 system 消息，包含摘要文本，并在 `source_info` 写入来源
+- 复制模式：原样复制所选消息，并在 `source_info` 写入来源（含 `origin_message_id`）
 
 ### 聊天与健康检查
 

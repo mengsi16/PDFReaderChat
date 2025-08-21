@@ -601,10 +601,18 @@
   }
   ```
 - **转发规则**:
-  - 当消息总Token > 4096 或消息数量 > 50 或 `forceSummarize=true` 时，自动进入摘要模式
+  - 当消息总Token > 4096 或消息数量 > 50 或 `forceSummarize=true` 时，自动进入摘要模式（Token 估算基于 tiktoken）
   - 摘要模式：生成一条系统消息，包含所有选中消息的摘要
   - 复制模式：原样复制所有选中消息，保留原始内容和角色
-  - 所有转发消息都会包含来源信息（`source_info`字段）
+  - 所有转发消息都会包含来源信息（`source_info` 字段，JSON），示例：
+    ```json
+    {
+      "source_session_id": "session-12345",
+      "source_session_title": "原始会话",
+      "mode": "copied",
+      "origin_message_id": "msg-1"
+    }
+    ```
 
 ### 6.5 删除会话
 

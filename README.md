@@ -98,6 +98,78 @@ sequenceDiagram
 
 ### 核心数据模型类图
 
+## 🔁 对话转发功能（多消息选择 ➜ 复制/摘要 ➜ 目标会话）
+
+在任意会话中进入“选择模式”，可勾选多条消息并“转发”到已有会话或新建会话：
+
+- 支持非连续多选，末尾拼接到目标会话
+- 两种模式：
+	- 复制模式 copied（默认）
+	- 摘要模式 summarized（自动触发或手动强制）
+- 触发摘要的条件（其一满足即可）：
+	- 选中消息 Token 总数 > 4096（tiktoken 估算）
+	- 选中消息数量 > 50
+	- 前端请求 `forceSummarize = true`
+- 来源追溯：转发生成的消息写入 `source_info`（JSON），例如：
+	`{ "source_session_id": "...", "source_session_title": "原始会话", "mode": "copied|summarized", "origin_message_id": "msg-..." }`
+
+### 时序图（选择消息 ➜ 触发转发 ➜ 写入目标会话）
+
+```mermaid
+sequenceDiagram
+		participant FE as 前端 (聊天界面)
+		participant API as 后端 API (/api/sessions)
+		participant SessionSvc as SessionService
+		participant ChatSvc as ChatService
+		participant Repo as SessionRepository/DB
+		participant LLM as 大语言模型
+
+		FE->>FE: 进入选择模式, 勾选多条消息
+		FE->>API: POST /api/sessions/forward (sourceSessionId, messageIds, targetSessionId|newSessionTitle, forceSummarize?)
+		API->>SessionSvc: forward_messages(dto)
+		SessionSvc->>Repo: 校验/加载源会话与目标会话
+		SessionSvc->>Repo: 批量读取消息 get_messages_by_ids
+		SessionSvc->>ChatSvc: 估算Token estimate_tokens_for_messages
+		alt 触发摘要 (Token>阈值 或 数量>阈值 或 强制)
+				SessionSvc->>ChatSvc: summarize_messages_for_forwarding(messages, sourceTitle)
+				ChatSvc->>LLM: 调用模型生成摘要
+				LLM-->>ChatSvc: 摘要文本
+				SessionSvc->>Repo: 追加一条 system 消息 (content=摘要, source_info=来源)
+		else 直接复制
+				SessionSvc->>Repo: 批量克隆并插入消息 (为每条填充 source_info)
+		end
+		Repo-->>SessionSvc: 返回写入结果
+		SessionSvc-->>API: { targetSessionId, mode, forwardedCount }
+		API-->>FE: 返回成功, 前端刷新目标会话
+```
+
+### API 速览（Sessions ➜ Forward）
+
+- 路由：`POST /api/sessions/forward`
+- 请求体：
+	```json
+	{
+		"sourceSessionId": "session-12345",
+		"messageIds": ["msg-1", "msg-2", "msg-5"],
+		"targetSessionId": "session-67890",   
+		"newSessionTitle": "转发的对话",       
+		"forceSummarize": false                 
+	}
+	```
+- 成功响应：
+	```json
+	{
+		"success": true,
+		"targetSessionId": "session-67890",
+		"forwardedCount": 3,
+		"mode": "copied"  
+	}
+	```
+
+更多细节见：
+- 后端接口详解：`backend/API.md`（Sessions › /api/sessions/forward）
+- 前端交互说明：`frontend/README.md` 与 `frontend/API.md`
+
 ```mermaid
 classDiagram
 		class Provider {

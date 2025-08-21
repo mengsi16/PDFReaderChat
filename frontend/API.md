@@ -6,7 +6,7 @@
 
 - **基路径**: `/api`
 - **Content-Type**: `application/json` (文件上传除外)
-- **数据格式**: 前后端交互的数据字段遵循 `snake_case` 命名规范，但在前端代码中，通过 `CaseTransformer` 自动转换为 `camelCase` 以符合 JavaScript 的编码习惯。
+- **命名约定**: 请求与响应字段统一采用 `camelCase`（与后端一致）。
 
 ---
 
@@ -331,7 +331,14 @@
   - 当消息总Token > 4096 或消息数量 > 50 或 `forceSummarize=true` 时，自动进入摘要模式
   - 摘要模式：生成一条系统消息，包含所有选中消息的摘要
   - 复制模式：原样复制所有选中消息，保留原始内容和角色
-  - 所有转发消息都会包含来源信息用于追溯
+  - 所有转发消息都会包含来源信息 (`source_info` JSON) 用于追溯，例如：
+    ```json
+    {
+      "source_session_id": "session-12345",
+      "source_session_title": "原始会话",
+      "mode": "summarized"
+    }
+    ```
 
 ---
 
