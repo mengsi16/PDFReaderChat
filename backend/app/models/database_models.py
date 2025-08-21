@@ -119,6 +119,8 @@ class SessionMessage(SQLModel, table=True):
     content: str
     timestamp: datetime = Field(default_factory=datetime.utcnow)
     seq: int  # 消息序号
+    # 转发来源信息
+    source_info: Optional[Dict[str, Any]] = Field(default=None, sa_column=Column(JSON))
     
     # 关系
     session: Session = Relationship(back_populates="messages")

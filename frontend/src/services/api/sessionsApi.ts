@@ -82,4 +82,21 @@ export class SessionsApi {
   async clearMessages(sessionId: string): Promise<void> {
     await this.http.delete(`/sessions/${sessionId}/messages`)
   }
+
+  /**
+   * 对话转发
+   */
+  async forwardMessages(args: {
+    sourceSessionId: string
+    messageIds: string[]
+    targetSessionId?: string
+    newSessionTitle?: string
+    forceSummarize?: boolean
+  }): Promise<{ targetSessionId: string; forwardedCount: number; mode: 'copied' | 'summarized' }> {
+    const resp = await this.http.post<{ success: boolean; targetSessionId: string; forwardedCount: number; mode: 'copied' | 'summarized' }>(
+      '/sessions/forward',
+      args
+    )
+    return { targetSessionId: resp.targetSessionId, forwardedCount: resp.forwardedCount, mode: resp.mode }
+  }
 }

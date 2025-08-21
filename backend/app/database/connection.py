@@ -63,6 +63,8 @@ async def init_database():
     # 创建表
     create_tables()
     print("数据库表创建完成")
+    # 轻量迁移：确保新增列存在
+    await _ensure_source_info_column()
     
     # 执行数据迁移（如果需要）
     await _run_migration_if_needed()
@@ -127,3 +129,22 @@ async def _run_migration_if_needed():
         # 迁移失败不应阻止应用启动
         import traceback
         traceback.print_exc()
+
+
+async def _ensure_source_info_column():
+    """确保 session_messages 表包含 source_info 列（JSON）"""
+    try:
+        from sqlalchemy import text
+        async with AsyncSessionLocal() as session:
+            # 检查列是否存在
+            check_sql = text("PRAGMA table_info('session_messages')")
+            result = await session.execute(check_sql)
+            cols = [row[1] for row in result.fetchall()]
+            if 'source_info' not in cols:
+                # SQLite 添加列
+                await session.execute(text("ALTER TABLE session_messages ADD COLUMN source_info JSON"))
+                await session.commit()
+                print("已添加 session_messages.source_info 列")
+    except Exception as e:
+        # 不阻塞启动
+        print(f"检查/添加 source_info 列失败: {e}")

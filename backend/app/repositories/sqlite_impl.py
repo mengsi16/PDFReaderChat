@@ -287,6 +287,19 @@ class SessionRepositoryImpl(ISessionRepository):
         
         result = await self.session.execute(query)
         return result.scalars().all()
+
+    async def get_messages_by_ids(self, message_ids: List[str]) -> List[SessionMessage]:
+        """根据ID列表批量获取消息"""
+        if not self.session:
+            raise RuntimeError("Session is not set")
+        if not message_ids:
+            return []
+        result = await self.session.execute(
+            select(SessionMessage).where(SessionMessage.id.in_(message_ids))
+        )
+        # 按传入ID顺序返回
+        items = {m.id: m for m in result.scalars().all()}
+        return [items[mid] for mid in message_ids if mid in items]
     
     async def clear_messages(self, session_id: str) -> bool:
         """清空会话消息"""
@@ -310,6 +323,34 @@ class SessionRepositoryImpl(ISessionRepository):
         await self.session.commit()
         await self.session.refresh(session_obj)
         return session_obj
+
+    async def bulk_create_messages(self, session_id: str, messages: List[SessionMessage]) -> int:
+        """批量创建消息，自动续接seq，并更新会话更新时间"""
+        if not self.session:
+            raise RuntimeError("Session is not set")
+        if not messages:
+            return 0
+        # 获取当前最大序号
+        result = await self.session.execute(
+            select(SessionMessage.seq)
+            .where(SessionMessage.session_id == session_id)
+            .order_by(SessionMessage.seq.desc())
+            .limit(1)
+        )
+        base_seq = result.scalars().first() or 0
+        # 赋予连续seq并设置session_id
+        for idx, msg in enumerate(messages, start=1):
+            msg.session_id = session_id
+            msg.seq = base_seq + idx
+            self.session.add(msg)
+        # 更新会话时间
+        await self.session.execute(
+            update(Session)
+            .where(Session.id == session_id)
+            .values(updated_at=datetime.utcnow())
+        )
+        await self.session.commit()
+        return len(messages)
 
 
 class StrategyRepositoryImpl(IStrategyRepository):

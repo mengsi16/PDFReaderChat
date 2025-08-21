@@ -8,6 +8,12 @@ from app.services.provider_service import ProviderService
 from app.services.session_service import SessionService
 from tools.llm.client_factory import LLMClientFactory
 from tools.llm.base_client import BaseModelClient
+import tiktoken
+
+
+class ServiceException(Exception):
+    """服务层通用异常"""
+    pass
 
 
 class ChatService:
@@ -176,6 +182,77 @@ class ChatService:
             })
             
         return messages
+
+    # ========== 新增：转发辅助能力 ==========
+    def estimate_tokens_for_messages(self, messages: List["SessionMessage"], model_name: str = "gpt-3.5-turbo") -> int:
+        """
+        使用 tiktoken 估算多条消息的总 token 数
+        Args:
+            messages: SessionMessage 列表
+            model_name: 模型名，用于选择编码器
+        Returns:
+            估算 token 数
+        """
+        try:
+            try:
+                encoding = tiktoken.encoding_for_model(model_name)
+            except Exception:
+                encoding = tiktoken.get_encoding("cl100k_base")
+
+            total = 0
+            # 依据 OpenAI chat 标准的简化开销：每条消息约 4 tokens，内容按编码长度计数
+            for m in messages:
+                content = m.content if hasattr(m, "content") else str(m.get("content", ""))
+                total += 4  # per-message overhead
+                total += len(encoding.encode(content))
+                # role开销极小，忽略不计
+            total += 2  # priming
+            return total
+        except Exception as e:
+            # 失败时退化为字符近似
+            approx = sum(len((m.content if hasattr(m, "content") else str(m.content if hasattr(m, "content") else ""))) // 3 for m in messages)
+            return approx
+
+    async def summarize_messages_for_forwarding(self, messages: List["SessionMessage"], source_session_title: str) -> str:
+        """
+        使用当前激活模型对多条消息生成可转发的摘要文本
+        """
+        try:
+            # 构造提示
+            joined = []
+            for m in messages:
+                role = m.role if hasattr(m, "role") else m.get("role", "user")
+                content = m.content if hasattr(m, "content") else m.get("content", "")
+                prefix = "用户" if role == "user" else ("助手" if role == "assistant" else "系统")
+                joined.append(f"[{prefix}] {content}")
+            history_text = "\n".join(joined)
+
+            system_prompt = (
+                "你是一个精炼的对话整理助手。给你一段来自某个会话的对话片段，请：\n"
+                "1) 忠实提炼关键问题和结论；2) 去除无效往返；3) 保留必要术语与结论；4) 便于后续继续提问。\n"
+                f"来源会话：《{source_session_title}》。输出为一段自然段中文摘要。"
+            )
+            user_prompt = f"以下是对话片段：\n---\n{history_text}\n---\n请输出摘要。"
+
+            # 获取模型客户端
+            client_config = await self.provider_service.create_model_client_snapshot()
+            if not client_config:
+                raise ServiceException("没有激活的模型")
+            client = self.client_factory.create_client(client_config)
+
+            resp = await client.chat_completion([
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt}
+            ])
+
+            choices = resp.get("choices") or []
+            if choices:
+                return choices[0]["message"]["content"] or ""
+            return ""
+        except ServiceException:
+            raise
+        except Exception as e:
+            raise ServiceException(f"摘要生成失败: {e}")
     
     def _build_system_prompt(self, strategy: str, metadata: Dict[str, Any]) -> str:
         """
@@ -217,46 +294,6 @@ class ChatService:
                 base_prompt += f"\n\n文档信息：{' | '.join(doc_info)}"
         
         return base_prompt
-    
-    async def get_document_summary(self, processed_doc_id: str) -> Optional[str]:
-        """
-        获取文档摘要
-        
-        Args:
-            processed_doc_id: 处理后文档ID
-        
-        Returns:
-            文档摘要或None
-        """
-        try:
-            # 获取文档内容
-            doc_payload = await self.document_processor_service.get_document_payload(processed_doc_id)
-            if not doc_payload:
-                return None
-            
-            # 构建摘要请求
-            summary_question = "请为这份文档生成一个简洁的摘要，包括主要内容和关键信息。"
-            
-            # 获取活动模型
-            client_config = await self.provider_service.create_model_client_snapshot()
-            if not client_config:
-                return None
-            
-            client = self.client_factory.create_client(client_config)
-            
-            # 构建消息
-            messages = await self._build_messages(doc_payload, summary_question)
-            
-            # 获取摘要
-            response = await client.chat_completion(messages, max_tokens=500)
-            
-            if response and "choices" in response and response["choices"]:
-                return response["choices"][0]["message"]["content"]
-            
-            return None
-            
-        except Exception:
-            return None
     
     async def test_model_connection(self) -> Dict[str, Any]:
         """

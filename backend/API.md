@@ -1,6 +1,6 @@
-# PDFReader 后端 API 文档 v2.0
+# PDFReader 后端 API 文档 v2.1
 
-本文档详细描述了 PDFReader 后端项目的API接口，旨在为前端开发和API消费者提供清晰、准确的参考。
+本文档详细描述了 PDFReader 后端项目的API接口，包括最新的对话转发功能，旨在为前端开发和API消费者提供清晰、准确的参考。
 
 ## 基础信息
 
@@ -577,7 +577,36 @@
   }
   ```
 
-### 6.4 删除会话
+### 6.4 对话转发
+
+- **Endpoint**: `POST /api/sessions/forward`
+- **描述**: 将选中的消息转发到指定会话或新建会话，支持自动摘要。
+- **请求体**:
+  ```json
+  {
+    "sourceSessionId": "session-12345",
+    "messageIds": ["msg-1", "msg-2", "msg-5"],
+    "targetSessionId": "session-67890", // 可选，与newSessionTitle二选一
+    "newSessionTitle": "转发的对话", // 可选，与targetSessionId二选一
+    "forceSummarize": false // 可选，强制摘要模式
+  }
+  ```
+- **成功响应 (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "targetSessionId": "session-67890",
+    "forwardedCount": 3,
+    "mode": "copied" // "copied" | "summarized"
+  }
+  ```
+- **转发规则**:
+  - 当消息总Token > 4096 或消息数量 > 50 或 `forceSummarize=true` 时，自动进入摘要模式
+  - 摘要模式：生成一条系统消息，包含所有选中消息的摘要
+  - 复制模式：原样复制所有选中消息，保留原始内容和角色
+  - 所有转发消息都会包含来源信息（`source_info`字段）
+
+### 6.5 删除会话
 
 - **Endpoint**: `DELETE /api/sessions/{session_id}`
 - **描述**: 删除一个会话及其所有消息。

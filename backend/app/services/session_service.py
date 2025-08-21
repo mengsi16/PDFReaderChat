@@ -2,12 +2,21 @@
 会话服务
 """
 
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Tuple
 from app.models.database_models import Session, SessionMessage
 from app.repositories.interfaces import ISessionRepository
 from app.services.conversation_memory_manager import ConversationMemoryManager
 import uuid
 from datetime import datetime
+from pydantic import BaseModel
+
+
+class ForwardMessagesDto(BaseModel):
+    source_session_id: str
+    message_ids: List[str]
+    target_session_id: Optional[str] = None
+    new_session_title: Optional[str] = None
+    force_summarize: bool = False
 
 
 class SessionService:
@@ -218,3 +227,102 @@ class SessionService:
             },
             "memory": memory_stats
         }
+
+    # ========== 新增：对话转发 ==========
+    async def forward_messages(self, dto: ForwardMessagesDto, chat_service: "ChatService") -> Tuple[Session, str, int]:
+        """
+        转发消息到目标会话（支持复制或自动摘要）
+        返回：(目标会话, 模式 "copied"|"summarized", 写入条数)
+        """
+        # 1. 验证
+        if not dto.source_session_id or not dto.message_ids:
+            raise ValueError("source_session_id 和 message_ids 不能为空")
+
+        source_session = await self.session_repo.load(dto.source_session_id)
+        if not source_session:
+            raise ValueError("源会话不存在")
+
+        # 3. 获取消息并估算 tokens
+        messages = await self.session_repo.get_messages_by_ids(dto.message_ids)
+        if not messages:
+            raise ValueError("未找到要转发的消息")
+
+        total_tokens = chat_service.estimate_tokens_for_messages(messages)
+        mode = "copied"
+        forwarded_count = 0
+
+        # 强制摘要阈值与数量限制
+        HARD_MSG_LIMIT = 50
+        TOKEN_THRESHOLD = 4096
+        
+        target_session: Optional[Session] = None
+        new_session_created = False
+        
+        try:
+            # 2. 目标会话处理
+            if dto.target_session_id:
+                target_session = await self.session_repo.load(dto.target_session_id)
+                if not target_session:
+                    raise ValueError("目标会话不存在")
+            else:
+                # 标记为新创建的会话，以便在异常时清理
+                new_session_created = True
+                new_title = dto.new_session_title or f"来自《{source_session.title}》的转发"
+                target_session = await self.session_repo.save(Session(
+                    title=new_title, 
+                    document=source_session.document, 
+                    processing_strategy=source_session.processing_strategy
+                ))
+
+            if dto.force_summarize or len(messages) > HARD_MSG_LIMIT or total_tokens > TOKEN_THRESHOLD:
+                # 摘要模式
+                summary = await chat_service.summarize_messages_for_forwarding(messages, source_session.title)
+                summary_prefix = f"来自会话《{source_session.title}》的转发摘要：\n"
+                new_msg = SessionMessage(
+                    session_id=target_session.id,
+                    role="system",
+                    content=summary_prefix + (summary or "(无摘要)"),
+                    timestamp=datetime.utcnow(),
+                    seq=0,
+                    source_info={
+                        "source_session_id": source_session.id,
+                        "source_session_title": source_session.title,
+                        "mode": "summarized"
+                    }
+                )
+                await self.session_repo.append_message(target_session.id, new_msg)
+                mode = "summarized"
+                forwarded_count = 1
+            else:
+                # 复制模式：克隆消息并设置来源
+                clones: List[SessionMessage] = []
+                for m in messages:
+                    clones.append(SessionMessage(
+                        session_id=target_session.id,
+                        role=m.role,
+                        content=m.content,
+                        timestamp=datetime.utcnow(),
+                        seq=0,
+                        source_info={
+                            "source_session_id": source_session.id,
+                            "source_session_title": source_session.title,
+                            "mode": "copied",
+                            "origin_message_id": m.id
+                        }
+                    ))
+                forwarded_count = await self.session_repo.bulk_create_messages(target_session.id, clones)
+                mode = "copied"
+
+            # 返回最新目标会话
+            refreshed = await self.session_repo.load(target_session.id)
+            return refreshed, mode, forwarded_count
+            
+        except Exception as e:
+            # 如果是新创建的会话且转发失败，需要清理孤立会话
+            if new_session_created and target_session:
+                try:
+                    await self.session_repo.delete(target_session.id)
+                except:
+                    # 清理失败也不应阻止原异常的抛出
+                    pass
+            raise e

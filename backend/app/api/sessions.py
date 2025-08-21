@@ -5,8 +5,12 @@
 from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
+from pydantic import AliasChoices, Field
 from app.core.dependencies import get_session_service
 from app.services.session_service import SessionService
+from app.core.dependencies import get_chat_service
+from app.services.chat_service import ChatService
+from pydantic import Field
 
 router = APIRouter()
 
@@ -29,6 +33,41 @@ class AddMessageRequest(BaseModel):
     """添加消息请求模型"""
     role: str  # user|assistant|system
     content: str
+
+
+class ForwardMessagesRequest(BaseModel):
+    """转发消息请求模型
+
+    说明：前端 HttpClient 会将请求体字段自动转换为 snake_case；
+    为兼容历史文档中的 camelCase，这里同时支持两种风格的字段名。
+    """
+    source_session_id: str = Field(
+        ..., description="源会话ID",
+        validation_alias=AliasChoices("sourceSessionId", "source_session_id")
+    )
+    message_ids: list[str] = Field(
+        default_factory=list, description="要转发的消息ID列表",
+        validation_alias=AliasChoices("messageIds", "message_ids")
+    )
+    target_session_id: str | None = Field(
+        default=None, description="目标会话ID（可选）",
+        validation_alias=AliasChoices("targetSessionId", "target_session_id")
+    )
+    new_session_title: str | None = Field(
+        default=None, description="新会话标题（如果不指定目标会话）",
+        validation_alias=AliasChoices("newSessionTitle", "new_session_title")
+    )
+    force_summarize: bool = Field(
+        default=False, description="是否强制摘要",
+        validation_alias=AliasChoices("forceSummarize", "force_summarize")
+    )
+
+
+class ForwardMessagesResponse(BaseModel):
+    success: bool
+    targetSessionId: str
+    forwardedCount: int
+    mode: str  # "copied" | "summarized"
 
 
 @router.post("/sessions")
@@ -263,6 +302,35 @@ async def add_message_to_session(
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"添加消息失败: {str(e)}")
+
+
+@router.post("/sessions/forward", response_model=ForwardMessagesResponse)
+async def forward_messages(
+    request: ForwardMessagesRequest,
+    session_service: SessionService = Depends(get_session_service),
+    chat_service: ChatService = Depends(get_chat_service)
+):
+    """对话转发接口"""
+    try:
+        from app.services.session_service import ForwardMessagesDto
+        dto = ForwardMessagesDto(
+            source_session_id=request.source_session_id,
+            message_ids=request.message_ids,
+            target_session_id=request.target_session_id,
+            new_session_title=request.new_session_title,
+            force_summarize=request.force_summarize
+        )
+        target_session, mode, count = await session_service.forward_messages(dto, chat_service)
+        return ForwardMessagesResponse(
+            success=True,
+            targetSessionId=target_session.id,
+            forwardedCount=count,
+            mode=mode
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"转发失败: {str(e)}")
 
 
 @router.get("/sessions/{session_id}/messages")

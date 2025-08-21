@@ -162,6 +162,17 @@ class ISessionRepository(ABC):
         """更新会话"""
         pass
 
+    # ========== 新增：转发所需接口 ==========
+    @abstractmethod
+    async def get_messages_by_ids(self, message_ids: List[str]) -> List[SessionMessage]:
+        """根据ID列表批量获取消息"""
+        pass
+
+    @abstractmethod
+    async def bulk_create_messages(self, session_id: str, messages: List[SessionMessage]) -> int:
+        """批量创建消息，返回创建数量"""
+        pass
+
 
 class IStrategyRepository(ABC):
     """策略Repository接口"""

@@ -50,6 +50,11 @@
         >
           超时设置
         </el-button>
+        <!-- 选择模式开关 -->
+        <el-button text size="small" @click="toggleSelectionMode">
+          {{ isSelectionMode ? '退出选择' : '选择消息' }}
+        </el-button>
+        <el-badge v-if="isSelectionMode" :value="selectedMessageIds.size" type="primary" />
       </div>
     </div>
 
@@ -109,7 +114,7 @@
         <div v-else class="messages-list">
           <div 
             v-for="message in chatMessages" 
-            :key="message.id || message.timestamp"
+            :key="message.id || `temp_${message.timestamp}`"
             :class="['message-item', message.role === 'user' ? 'user-message' : 'assistant-message']"
           >
             <div class="message-avatar">
@@ -121,6 +126,12 @@
               </el-icon>
             </div>
             <div class="message-content">
+              <div v-if="isSelectionMode" class="select-checkbox">
+                <el-checkbox 
+                  :model-value="selectedMessageIds.has(message.id || `temp_${message.timestamp}`)" 
+                  @change="val => toggleSelect(message.id || `temp_${message.timestamp}`, val)" 
+                />
+              </div>
               <div class="message-text">{{ message.content }}</div>
               <div class="message-time">{{ formatTime(message.timestamp) }}</div>
             </div>
@@ -130,6 +141,13 @@
       
       <!-- 输入区域 -->
       <div class="chat-input-area">
+        <div v-if="isSelectionMode" class="selection-actions">
+          <div>已选择 {{ selectedMessageIds.size }} 条</div>
+          <div class="actions">
+            <el-button @click="toggleSelectionMode">取消</el-button>
+            <el-button type="primary" :disabled="selectedMessageIds.size===0" @click="showForwardDialog = true">转发</el-button>
+          </div>
+        </div>
         <div class="input-container">
           <el-input
             v-model="currentMessage"
@@ -250,6 +268,9 @@
         <el-button type="primary" @click="saveTimeoutConfig">保存</el-button>
       </template>
     </el-dialog>
+
+  <!-- 转发模态框 -->
+  <ForwardModal v-model="showForwardDialog" :message-ids="Array.from(selectedMessageIds)" @success="onForwardSuccess" />
   </div>
 </template>
 
@@ -273,6 +294,7 @@ import ModelSelector from '../components/ModelSelector.vue'
 import { useChatStore } from '../stores/chat.js'
 import { useProviderStore } from '../stores/provider.js'
 import { pdfChatApi, sessionsApi } from '../services/api'
+import ForwardModal from '../components/ForwardModal.vue'
 
 // 使用聊天store
 const chatStore = useChatStore()
@@ -287,6 +309,9 @@ const showTimeoutConfig = ref(false)
 const currentMessage = ref('')
 const sending = ref(false)
 const chatContainer = ref(null)
+const isSelectionMode = ref(false)
+const selectedMessageIds = ref(new Set())
+const showForwardDialog = ref(false)
 
 // 超时配置
 const chatTimeoutMinutes = ref(5) // 默认5分钟
@@ -308,6 +333,9 @@ const switchSession = (sessionId) => {
   chatStore.switchSession(sessionId)
   showSessionList.value = false
   scrollToBottom()
+  // 退出选择模式
+  isSelectionMode.value = false
+  selectedMessageIds.value = new Set()
 }
 
 // 删除会话
@@ -448,6 +476,38 @@ const sendMessage = async () => {
   }
 }
 
+// 选择模式相关
+const toggleSelectionMode = () => {
+  isSelectionMode.value = !isSelectionMode.value
+  if (!isSelectionMode.value) selectedMessageIds.value = new Set()
+}
+const toggleSelect = (id, checked) => {
+  // 为没有ID的消息生成临时ID（通常是流式消息）
+  if (!id) {
+    // 查找对应消息的timestamp作为临时标识
+    const message = chatMessages.value.find(m => !m.id)
+    if (message && message.timestamp) {
+      id = `temp_${message.timestamp}`
+    } else {
+      return // 如果无法生成标识，则跳过
+    }
+  }
+  const set = new Set(selectedMessageIds.value)
+  if (checked) set.add(id)
+  else set.delete(id)
+  selectedMessageIds.value = set
+}
+const onForwardSuccess = async (resp) => {
+  ElMessage.success(`已转发 (${resp.mode === 'summarized' ? '摘要' : '复制'}) 到会话`)
+  isSelectionMode.value = false
+  selectedMessageIds.value = new Set()
+  // 刷新目标会话列表
+  await chatStore.loadSessions()
+  if (resp?.targetSessionId) {
+    await chatStore.switchSession(resp.targetSessionId)
+  }
+}
+
 // 滚动到底部
 const scrollToBottom = async () => {
   await nextTick()
@@ -494,6 +554,9 @@ onMounted(() => {
 }
 
 .chat-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -584,7 +647,7 @@ onMounted(() => {
   flex: 1;
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 70px);
+  overflow: hidden;
 }
 
 .chat-messages {
@@ -728,6 +791,17 @@ onMounted(() => {
   border-radius: 4px;
   display: flex;
   align-items: center;
+}
+
+.select-checkbox {
+  margin-bottom: 6px;
+}
+
+.selection-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
 }
 
 /* 滚动条样式 */

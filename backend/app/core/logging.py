@@ -192,6 +192,8 @@ class FileJsonlHandler(logging.handlers.TimedRotatingFileHandler):
         log_path = Path(filename)
         log_path.parent.mkdir(parents=True, exist_ok=True)
         
+        # 强制使用UTF-8编码以支持emoji和中文字符
+        kwargs['encoding'] = 'utf-8'
         super().__init__(filename, when='midnight', interval=1, backupCount=settings.log_retention_days, **kwargs)
         self.formatter = StructuredFormatter()
     

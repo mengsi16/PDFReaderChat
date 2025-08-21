@@ -64,40 +64,6 @@ async def chat_query(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"聊天查询失败: {str(e)}")
 
-
-@router.get("/chat/summary/{processed_doc_id}")
-async def get_document_summary(
-    processed_doc_id: str,
-    chat_service: ChatService = Depends(get_chat_service)
-):
-    """
-    获取文档摘要
-    
-    Args:
-        processed_doc_id: 处理后文档ID
-        chat_service: 聊天服务
-    
-    Returns:
-        文档摘要
-    """
-    try:
-        summary = await chat_service.get_document_summary(processed_doc_id)
-        
-        if summary:
-            return {
-                "success": True,
-                "summary": summary,
-                "doc_id": processed_doc_id
-            }
-        else:
-            raise HTTPException(status_code=404, detail="无法生成文档摘要")
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"获取摘要失败: {str(e)}")
-
-
 @router.post("/chat/test")
 async def test_chat(
     request: ChatTestRequest,
