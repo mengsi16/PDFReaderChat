@@ -1,0 +1,107 @@
+{
+  "model-1755048421": {
+    "name": "qwen2.5vl:7b",
+    "modelId": "qwen2.5vl:7b",
+    "description": "通义千问2.5 7B参数模型，支持中英文对话",
+    "contextLength": 20480,
+    "inputPrice": null,
+    "outputPrice": null,
+    "capabilities": [
+      "chat",
+      "completion",
+      "vision",
+      "streaming",
+      "code_generation",
+      "function_calling"
+    ],
+    "tags": [
+      "general",
+      "chinese"
+    ],
+    "id": "model-1755048421",
+    "providerId": "ollama-default",
+    "status": "available",
+    "isActive": true
+  },
+  "model-1755048422": {
+    "name": "Llama 3.2:3B",
+    "modelId": "llama3.2:3b",
+    "description": "Meta Llama 3.2 3B参数模型，轻量级对话模型",
+    "contextLength": 4096,
+    "inputPrice": null,
+    "outputPrice": null,
+    "capabilities": [
+      "chat",
+      "completion"
+    ],
+    "tags": [
+      "general",
+      "lightweight"
+    ],
+    "id": "model-1755048422",
+    "providerId": "ollama-default",
+    "status": "available",
+    "isActive": false
+  },
+  "model-openai-gpt35": {
+    "name": "GPT-3.5 Turbo",
+    "modelId": "gpt-3.5-turbo",
+    "description": "OpenAI GPT-3.5 Turbo模型，快速响应，成本较低",
+    "contextLength": 16385,
+    "inputPrice": 0.0015,
+    "outputPrice": 0.002,
+    "capabilities": [
+      "chat",
+      "completion"
+    ],
+    "tags": [
+      "general",
+      "fast"
+    ],
+    "id": "model-openai-gpt35",
+    "providerId": "openai-default",
+    "status": "available",
+    "isActive": false
+  },
+  "model-openai-gpt4": {
+    "name": "GPT-4 Turbo",
+    "modelId": "gpt-4-turbo-preview",
+    "description": "OpenAI GPT-4 Turbo模型，最强性能",
+    "contextLength": 128000,
+    "inputPrice": 0.01,
+    "outputPrice": 0.03,
+    "capabilities": [
+      "chat",
+      "completion",
+      "vision"
+    ],
+    "tags": [
+      "advanced",
+      "vision"
+    ],
+    "id": "model-openai-gpt4",
+    "providerId": "openai-default",
+    "status": "available",
+    "isActive": false
+  },
+  "model-zhipu-glm4": {
+    "name": "GLM-4",
+    "modelId": "glm-4",
+    "description": "智谱AI GLM-4模型，支持中文，综合能力强",
+    "contextLength": 128000,
+    "inputPrice": null,
+    "outputPrice": null,
+    "capabilities": [
+      "chat",
+      "completion"
+    ],
+    "tags": [
+      "chinese",
+      "advanced"
+    ],
+    "id": "model-zhipu-glm4",
+    "providerId": "zhipu-default",
+    "status": "available",
+    "isActive": false
+  }
+}

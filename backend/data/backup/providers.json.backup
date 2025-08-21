@@ -1,0 +1,32 @@
+{
+  "ollama-default": {
+    "name": "Ollama (本地)",
+    "type": "ollama",
+    "endpoint": "http://localhost:11434/api",
+    "apiKey": "",
+    "description": "本地Ollama服务",
+    "id": "ollama-default",
+    "status": "inactive",
+    "isDefault": true
+  },
+  "openai-default": {
+    "name": "OpenAI",
+    "type": "openai",
+    "endpoint": "https://api.openai.com/v1/",
+    "apiKey": "",
+    "description": "OpenAI官方API服务",
+    "id": "openai-default",
+    "status": "inactive",
+    "isDefault": true
+  },
+  "zhipu-default": {
+    "name": "智谱AI",
+    "type": "zhipu",
+    "endpoint": "https://open.bigmodel.cn/api/paas/v4",
+    "apiKey": "",
+    "description": "智谱AI大模型服务",
+    "id": "zhipu-default",
+    "status": "inactive",
+    "isDefault": true
+  }
+}

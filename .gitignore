@@ -1,0 +1,93 @@
+# ================
+# 通用忽略规则
+# ================
+.DS_Store
+*.log
+*.swp
+*.bak
+*.tmp
+*.pid
+*.pid.lock
+.env
+.venv
+.env.local
+.env.*.local
+
+# ================
+# 开发工具配置
+# ================
+# VSCode
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# PyCharm
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# ================
+# Python 后端
+# ================
+# 虚拟环境
+venv/
+env/
+ENV/
+
+# 编译文件
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 打包和发布
+dist/
+build/
+*.egg-info/
+*.egg
+pip-wheel-metadata/
+
+# 单元测试/覆盖率
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# ================
+# Vue.js 前端
+# ================
+# 依赖目录
+node_modules/
+.npm
+.pnpm
+.yarn-integrity
+
+# 构建输出
+dist/
+dist-ssr/
+*.js.map
+*.css.map
+
+# 本地开发文件
+.history/
+.temp/
+.cache/
+
+# 调试文件
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Vue CLI
+.vuepress/
+.serverless/
+
+*.pdf
+
+rubish/
